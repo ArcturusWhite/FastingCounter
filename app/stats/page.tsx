@@ -2,7 +2,14 @@
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/AppShell";
-import { getAverageHours, getBestHours, getChartData, getCompletionRate } from "@/lib/fasting";
+import {
+  getAverageHours,
+  getBestHours,
+  getChartData,
+  getCompletionRate,
+  getCurrentStreak,
+  getLongestStreak
+} from "@/lib/fasting";
 import { useFastingState } from "@/lib/useFastingState";
 
 export default function StatsPage() {
@@ -16,7 +23,9 @@ export default function StatsPage() {
     { label: "Total", value: `${totalHours.toFixed(1)}h` },
     { label: "Average", value: `${getAverageHours(fasting.history).toFixed(1)}h` },
     { label: "Best", value: `${getBestHours(fasting.history).toFixed(1)}h` },
-    { label: "Goal rate", value: `${getCompletionRate(fasting.history)}%` }
+    { label: "Goal rate", value: `${getCompletionRate(fasting.history)}%` },
+    { label: "Current streak", value: getCurrentStreak(fasting.history).toString() },
+    { label: "Best streak", value: getLongestStreak(fasting.history).toString() }
   ];
 
   return (
@@ -27,7 +36,7 @@ export default function StatsPage() {
           <p className="mt-1 text-sm text-fog/55">Last 14 completed sessions</p>
         </section>
 
-        <section className="grid grid-cols-2 gap-3">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {stats.map((stat) => (
             <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4" key={stat.label}>
               <p className="text-xs text-fog/50">{stat.label}</p>

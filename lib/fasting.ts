@@ -18,6 +18,7 @@ export type ActiveFast = {
 
 export type FastingState = {
   activeFast: ActiveFast | null;
+  plannedStartAt: string | null;
   selectedGoalHours: number;
   history: FastingSession[];
 };
@@ -34,8 +35,14 @@ export const FAST_PRESETS: FastPreset[] = [
 
 export const DEFAULT_FASTING_STATE: FastingState = {
   activeFast: null,
+  plannedStartAt: null,
   selectedGoalHours: 16,
   history: []
+};
+
+export type TimeValidationResult = {
+  isValid: boolean;
+  message: string | null;
 };
 
 export function formatDuration(totalMilliseconds: number) {
@@ -68,6 +75,10 @@ export function getSessionHours(session: FastingSession) {
   return (new Date(session.endedAt).getTime() - new Date(session.startedAt).getTime()) / 3600000;
 }
 
+export function getSessionProgress(session: FastingSession) {
+  return Math.min(Math.round((getSessionHours(session) / session.goalHours) * 100), 100);
+}
+
 export function getAverageHours(history: FastingSession[]) {
   if (history.length === 0) {
     return 0;
@@ -89,6 +100,41 @@ export function getCompletionRate(history: FastingSession[]) {
   return Math.round((completed / history.length) * 100);
 }
 
+export function getCurrentStreak(history: FastingSession[]) {
+  const sortedHistory = [...history].sort(
+    (a, b) => new Date(b.endedAt).getTime() - new Date(a.endedAt).getTime()
+  );
+
+  let streak = 0;
+  for (const session of sortedHistory) {
+    if (getSessionHours(session) < session.goalHours) {
+      break;
+    }
+    streak += 1;
+  }
+
+  return streak;
+}
+
+export function getLongestStreak(history: FastingSession[]) {
+  const sortedHistory = [...history].sort(
+    (a, b) => new Date(a.endedAt).getTime() - new Date(b.endedAt).getTime()
+  );
+  let longest = 0;
+  let current = 0;
+
+  for (const session of sortedHistory) {
+    if (getSessionHours(session) >= session.goalHours) {
+      current += 1;
+      longest = Math.max(longest, current);
+    } else {
+      current = 0;
+    }
+  }
+
+  return longest;
+}
+
 export function getChartData(history: FastingSession[]) {
   return [...history]
     .sort((a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime())
@@ -100,6 +146,70 @@ export function getChartData(history: FastingSession[]) {
     }));
 }
 
+export function toDateTimeInputValue(isoDate: string | null) {
+  const date = isoDate ? new Date(isoDate) : new Date();
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const timezoneOffsetMs = safeDate.getTimezoneOffset() * 60000;
+  return new Date(safeDate.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
+}
+
+export function fromDateTimeInputValue(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+export function formatReadableDateTime(isoDate: string) {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return "Invalid time";
+  }
+
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).format(date);
+}
+
+export function validateStartTime(startedAt: string): TimeValidationResult {
+  const startMs = new Date(startedAt).getTime();
+
+  if (Number.isNaN(startMs)) {
+    return { isValid: false, message: "Choose a valid start time." };
+  }
+
+  if (startMs > Date.now()) {
+    return { isValid: false, message: "Start time cannot be in the future." };
+  }
+
+  return { isValid: true, message: null };
+}
+
+export function validateSessionTimes(startedAt: string, endedAt: string): TimeValidationResult {
+  const startValidation = validateStartTime(startedAt);
+  if (!startValidation.isValid) {
+    return startValidation;
+  }
+
+  const startMs = new Date(startedAt).getTime();
+  const endMs = new Date(endedAt).getTime();
+
+  if (Number.isNaN(endMs)) {
+    return { isValid: false, message: "Choose a valid end time." };
+  }
+
+  if (endMs < startMs) {
+    return { isValid: false, message: "End time cannot be before start time." };
+  }
+
+  if (endMs > Date.now()) {
+    return { isValid: false, message: "End time cannot be in the future." };
+  }
+
+  return { isValid: true, message: null };
+}
+
 export function parseStoredState(rawState: string | null): FastingState {
   if (!rawState) {
     return DEFAULT_FASTING_STATE;
@@ -109,6 +219,7 @@ export function parseStoredState(rawState: string | null): FastingState {
     const parsed = JSON.parse(rawState) as Partial<FastingState>;
     return {
       activeFast: parsed.activeFast?.startedAt && parsed.activeFast.goalHours ? parsed.activeFast : null,
+      plannedStartAt: parsed.plannedStartAt ?? null,
       selectedGoalHours: parsed.selectedGoalHours ?? DEFAULT_FASTING_STATE.selectedGoalHours,
       history: Array.isArray(parsed.history) ? parsed.history : []
     };

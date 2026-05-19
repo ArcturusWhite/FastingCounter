@@ -1,10 +1,11 @@
-import { FastingSession, formatDuration, getSessionHours } from "@/lib/fasting";
+import { FastingSession, formatDuration, getSessionProgress } from "@/lib/fasting";
 
 type HistoryListProps = {
   history: FastingSession[];
+  onEditSession: (session: FastingSession) => void;
 };
 
-export function HistoryList({ history }: HistoryListProps) {
+export function HistoryList({ history, onEditSession }: HistoryListProps) {
   if (history.length === 0) {
     return (
       <section className="rounded-lg border border-dashed border-white/12 bg-white/[0.025] p-5 text-sm text-fog/55">
@@ -19,7 +20,8 @@ export function HistoryList({ history }: HistoryListProps) {
         const startedAt = new Date(session.startedAt);
         const endedAt = new Date(session.endedAt);
         const durationMs = endedAt.getTime() - startedAt.getTime();
-        const reachedGoal = getSessionHours(session) >= session.goalHours;
+        const progress = getSessionProgress(session);
+        const reachedGoal = progress >= 100;
 
         return (
           <article className="rounded-lg border border-white/10 bg-white/[0.035] p-4" key={session.id}>
@@ -36,9 +38,24 @@ export function HistoryList({ history }: HistoryListProps) {
               <div className="text-right">
                 <p className="font-mono text-lg text-fog">{formatDuration(durationMs)}</p>
                 <p className={`mt-1 text-xs ${reachedGoal ? "text-mint" : "text-clay"}`}>
-                  {reachedGoal ? "Goal met" : `${session.goalHours}h goal`}
+                  {progress}% of {session.goalHours}h
                 </p>
               </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-mint transition-all"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <button
+                className="rounded-full border border-white/10 px-3 py-2 text-xs font-medium text-fog/70 transition hover:border-white/20 hover:text-fog"
+                onClick={() => onEditSession(session)}
+                type="button"
+              >
+                Edit
+              </button>
             </div>
           </article>
         );

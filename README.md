@@ -7,6 +7,8 @@ A mobile-first Next.js PWA for local-only fasting tracking.
 - Fasting timer with start and end controls
 - Goal presets from 12 to 20 hours
 - Circular progress indicator
+- Adjustable start and end times
+- Completed session editing
 - Browser `localStorage` persistence
 - Completed fasting history
 - Statistics page with Recharts line chart
